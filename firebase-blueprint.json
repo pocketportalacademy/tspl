@@ -1,0 +1,283 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "ERP user profile with role and permitted operational modules.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "staff"] },
+        "active": { "type": "boolean" },
+        "department": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "permissions": { "type": "array", "description": "Permitted ERP module keys (max 10)." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "role", "active", "department", "permissions", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "B2B or project customer buying steel doors, frames, and windows.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "contactPerson": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "gstNumber": { "type": "string", "maxLength": 20 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 250 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "contactPerson", "phone", "city", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Raw material vendor supplying steel sheets, sections, hinges, and locks.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "contactPerson": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "gstNumber": { "type": "string", "maxLength": 20 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "materialCategory": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "contactPerson", "phone", "city", "materialCategory", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Master catalog of raw materials and finished steel door/window products.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sku": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "category": { "type": "string", "enum": ["Raw Material", "Finished Good"] },
+        "itemGroup": {
+          "type": "string",
+          "enum": [
+            "MS Sheets",
+            "GI Sheets",
+            "Steel Sections",
+            "Hinges",
+            "Locks",
+            "Other Components",
+            "Steel Doors",
+            "Metal Doors",
+            "Fire Rated Doors",
+            "Louvered Doors",
+            "Steel Frames",
+            "Casement Windows",
+            "Ventilation Doors"
+          ]
+        },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "standardRate": { "type": "number" },
+        "reorderLevel": { "type": "number" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "sku", "category", "itemGroup", "unit", "standardRate", "reorderLevel", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Stock ledger entry for a raw material or finished good showing stock-in, stock-out, and available stock.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sku": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "category": { "type": "string", "enum": ["Raw Material", "Finished Good"] },
+        "itemGroup": {
+          "type": "string",
+          "enum": [
+            "MS Sheets",
+            "GI Sheets",
+            "Steel Sections",
+            "Hinges",
+            "Locks",
+            "Other Components",
+            "Steel Doors",
+            "Metal Doors",
+            "Fire Rated Doors",
+            "Louvered Doors",
+            "Steel Frames",
+            "Casement Windows",
+            "Ventilation Doors"
+          ]
+        },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "stockIn": { "type": "number" },
+        "stockOut": { "type": "number" },
+        "availableStock": { "type": "number" },
+        "reorderLevel": { "type": "number" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "itemName", "sku", "category", "itemGroup", "unit", "stockIn", "stockOut", "availableStock", "reorderLevel", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "SalesOrder": {
+      "title": "SalesOrder",
+      "description": "Customer sales order for finished goods.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": "number" },
+        "rate": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "orderDate": { "type": "string", "minLength": 10, "maxLength": 25 },
+        "deliveryDate": { "type": "string", "minLength": 10, "maxLength": 25 },
+        "status": { "type": "string", "enum": ["Pending", "Confirmed", "In Production", "Ready for Dispatch", "Dispatched"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "customerId", "customerName", "productId", "productName", "quantity", "rate", "totalAmount", "orderDate", "deliveryDate", "status", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "PurchaseOrder": {
+      "title": "PurchaseOrder",
+      "description": "Supplier purchase order for raw materials.",
+      "type": "object",
+      "properties": {
+        "poNumber": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "supplierId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "supplierName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "materialId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "materialName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": "number" },
+        "rate": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "orderDate": { "type": "string", "minLength": 10, "maxLength": 25 },
+        "expectedDate": { "type": "string", "minLength": 10, "maxLength": 25 },
+        "receiptStatus": { "type": "string", "enum": ["Ordered", "Received", "Cancelled"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["poNumber", "supplierId", "supplierName", "materialId", "materialName", "quantity", "rate", "totalAmount", "orderDate", "expectedDate", "receiptStatus", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "ProductionJob": {
+      "title": "ProductionJob",
+      "description": "Manufacturing production job linked to a confirmed sales order.",
+      "type": "object",
+      "properties": {
+        "jobNumber": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "salesOrderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "plannedQty": { "type": "number" },
+        "actualQty": { "type": "number" },
+        "status": { "type": "string", "enum": ["Planned", "In Progress", "Completed"] },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 25 },
+        "completionDate": { "type": "string", "maxLength": 25 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobNumber", "salesOrderId", "orderNumber", "customerName", "productId", "productName", "plannedQty", "actualQty", "status", "startDate", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Dispatch": {
+      "title": "Dispatch",
+      "description": "Dispatch shipment record for completed sales orders.",
+      "type": "object",
+      "properties": {
+        "dispatchNumber": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "salesOrderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "dispatchedQty": { "type": "number" },
+        "dispatchDate": { "type": "string", "minLength": 10, "maxLength": 25 },
+        "vehicleNumber": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "driverName": { "type": "string", "maxLength": 100 },
+        "deliveryStatus": { "type": "string", "enum": ["In Transit", "Delivered"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dispatchNumber", "salesOrderId", "orderNumber", "customerName", "productId", "productName", "dispatchedQty", "dispatchDate", "vehicleNumber", "deliveryStatus", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "SystemMeta": {
+      "title": "SystemMeta",
+      "description": "System initialization metadata (such as seed status).",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seededAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "seededBy", "seededAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "ERP user profiles with role and module permissions."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer directory."
+    },
+    "/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Raw material suppliers."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Master product and raw material catalog."
+    },
+    "/inventory/{inventoryId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Inventory ledger tracking stock-in, stock-out, and available stock."
+    },
+    "/sales_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/SalesOrder" },
+      "description": "Sales orders from customers."
+    },
+    "/purchase_orders/{poId}": {
+      "schema": { "$ref": "#/entities/PurchaseOrder" },
+      "description": "Purchase orders for raw materials."
+    },
+    "/production_jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/ProductionJob" },
+      "description": "Production jobs linked to confirmed sales orders."
+    },
+    "/dispatches/{dispatchId}": {
+      "schema": { "$ref": "#/entities/Dispatch" },
+      "description": "Finished goods dispatch and delivery tracking."
+    },
+    "/system_meta/{metaId}": {
+      "schema": { "$ref": "#/entities/SystemMeta" },
+      "description": "Tracks one-time sample data initialization."
+    }
+  }
+}

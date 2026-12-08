@@ -1,0 +1,6 @@
+{
+  "name": "Trues Steels ERP",
+  "description": "Manufacturing Mini ERP for Trues Steels Pvt. Ltd. covering Sales, Purchasing, Inventory, Production, and Dispatch.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

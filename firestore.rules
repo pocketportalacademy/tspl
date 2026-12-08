@@ -1,0 +1,514 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'pocketportalacademy@gmail.com';
+    }
+
+    function userExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function getUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        userExists() &&
+        getUserDoc().active == true &&
+        getUserDoc().role == 'admin'
+      );
+    }
+
+    function isActiveStaff() {
+      return isVerifiedUser() &&
+        userExists() &&
+        getUserDoc().active == true &&
+        getUserDoc().role in ['admin', 'staff'];
+    }
+
+    function hasModule(mod) {
+      return isAdmin() || (isActiveStaff() && mod in getUserDoc().permissions);
+    }
+
+    function hasValidAuditOnCreate(data) {
+      return data.createdBy is string &&
+        isValidId(data.createdBy) &&
+        data.createdBy == request.auth.uid &&
+        data.updatedBy is string &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function hasValidAuditOnUpdate() {
+      return incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'active', 'department', 'permissions', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'role', 'active', 'department', 'permissions', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role in ['admin', 'staff'] &&
+        data.active is bool &&
+        data.department is string && data.department.size() >= 1 && data.department.size() <= 80 &&
+        data.permissions is list && data.permissions.size() <= 10 &&
+        (data.permissions.size() == 0 || data.permissions[0] is string) &&
+        data.permissions.hasOnly(['dashboard', 'customers_sales', 'suppliers_purchase', 'inventory', 'production', 'dispatch']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['name', 'contactPerson', 'phone', 'city', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'contactPerson', 'phone', 'email', 'gstNumber', 'city', 'address', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.contactPerson is string && data.contactPerson.size() >= 1 && data.contactPerson.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 30 &&
+        data.city is string && data.city.size() >= 1 && data.city.size() <= 80 &&
+        isOptionalString(data, 'email', 160) &&
+        isOptionalString(data, 'gstNumber', 20) &&
+        isOptionalString(data, 'address', 250) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSupplier(data) {
+      return data.keys().hasAll(['name', 'contactPerson', 'phone', 'city', 'materialCategory', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'contactPerson', 'phone', 'email', 'gstNumber', 'city', 'materialCategory', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.contactPerson is string && data.contactPerson.size() >= 1 && data.contactPerson.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 30 &&
+        data.city is string && data.city.size() >= 1 && data.city.size() <= 80 &&
+        data.materialCategory is string && data.materialCategory.size() >= 1 && data.materialCategory.size() <= 80 &&
+        isOptionalString(data, 'email', 160) &&
+        isOptionalString(data, 'gstNumber', 20) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidItemGroup(grp) {
+      return grp in [
+        'MS Sheets', 'GI Sheets', 'Steel Sections', 'Hinges', 'Locks', 'Other Components',
+        'Steel Doors', 'Metal Doors', 'Fire Rated Doors', 'Louvered Doors', 'Steel Frames', 'Casement Windows', 'Ventilation Doors'
+      ];
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['name', 'sku', 'category', 'itemGroup', 'unit', 'standardRate', 'reorderLevel', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'sku', 'category', 'itemGroup', 'unit', 'standardRate', 'reorderLevel', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 &&
+        data.category in ['Raw Material', 'Finished Good'] &&
+        isValidItemGroup(data.itemGroup) &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24 &&
+        data.standardRate is number && data.standardRate >= 0 &&
+        data.reorderLevel is number && data.reorderLevel >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInventory(data) {
+      return data.keys().hasAll(['productId', 'itemName', 'sku', 'category', 'itemGroup', 'unit', 'stockIn', 'stockOut', 'availableStock', 'reorderLevel', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['productId', 'itemName', 'sku', 'category', 'itemGroup', 'unit', 'stockIn', 'stockOut', 'availableStock', 'reorderLevel', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.productId) &&
+        data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 120 &&
+        data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 &&
+        data.category in ['Raw Material', 'Finished Good'] &&
+        isValidItemGroup(data.itemGroup) &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24 &&
+        data.stockIn is number && data.stockIn >= 0 &&
+        data.stockOut is number && data.stockOut >= 0 &&
+        data.availableStock is number && data.availableStock >= 0 &&
+        data.reorderLevel is number && data.reorderLevel >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSalesOrder(data) {
+      return data.keys().hasAll(['orderNumber', 'customerId', 'customerName', 'productId', 'productName', 'quantity', 'rate', 'totalAmount', 'orderDate', 'deliveryDate', 'status', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['orderNumber', 'customerId', 'customerName', 'productId', 'productName', 'quantity', 'rate', 'totalAmount', 'orderDate', 'deliveryDate', 'status', 'notes', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 40 &&
+        isValidId(data.customerId) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        isValidId(data.productId) &&
+        data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120 &&
+        data.quantity is number && data.quantity > 0 &&
+        data.rate is number && data.rate >= 0 &&
+        data.totalAmount is number && data.totalAmount >= 0 &&
+        data.orderDate is string && data.orderDate.size() >= 10 && data.orderDate.size() <= 25 &&
+        data.deliveryDate is string && data.deliveryDate.size() >= 10 && data.deliveryDate.size() <= 25 &&
+        data.status in ['Pending', 'Confirmed', 'In Production', 'Ready for Dispatch', 'Dispatched'] &&
+        isOptionalString(data, 'notes', 400) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPurchaseOrder(data) {
+      return data.keys().hasAll(['poNumber', 'supplierId', 'supplierName', 'materialId', 'materialName', 'quantity', 'rate', 'totalAmount', 'orderDate', 'expectedDate', 'receiptStatus', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['poNumber', 'supplierId', 'supplierName', 'materialId', 'materialName', 'quantity', 'rate', 'totalAmount', 'orderDate', 'expectedDate', 'receiptStatus', 'notes', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.poNumber is string && data.poNumber.size() >= 3 && data.poNumber.size() <= 40 &&
+        isValidId(data.supplierId) &&
+        data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 120 &&
+        isValidId(data.materialId) &&
+        data.materialName is string && data.materialName.size() >= 1 && data.materialName.size() <= 120 &&
+        data.quantity is number && data.quantity > 0 &&
+        data.rate is number && data.rate >= 0 &&
+        data.totalAmount is number && data.totalAmount >= 0 &&
+        data.orderDate is string && data.orderDate.size() >= 10 && data.orderDate.size() <= 25 &&
+        data.expectedDate is string && data.expectedDate.size() >= 10 && data.expectedDate.size() <= 25 &&
+        data.receiptStatus in ['Ordered', 'Received', 'Cancelled'] &&
+        isOptionalString(data, 'notes', 400) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProductionJob(data) {
+      return data.keys().hasAll(['jobNumber', 'salesOrderId', 'orderNumber', 'customerName', 'productId', 'productName', 'plannedQty', 'actualQty', 'status', 'startDate', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['jobNumber', 'salesOrderId', 'orderNumber', 'customerName', 'productId', 'productName', 'plannedQty', 'actualQty', 'status', 'startDate', 'completionDate', 'notes', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.jobNumber is string && data.jobNumber.size() >= 3 && data.jobNumber.size() <= 40 &&
+        isValidId(data.salesOrderId) &&
+        data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 40 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        isValidId(data.productId) &&
+        data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120 &&
+        data.plannedQty is number && data.plannedQty > 0 &&
+        data.actualQty is number && data.actualQty >= 0 &&
+        data.status in ['Planned', 'In Progress', 'Completed'] &&
+        data.startDate is string && data.startDate.size() >= 10 && data.startDate.size() <= 25 &&
+        isOptionalString(data, 'completionDate', 25) &&
+        isOptionalString(data, 'notes', 400) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDispatch(data) {
+      return data.keys().hasAll(['dispatchNumber', 'salesOrderId', 'orderNumber', 'customerName', 'productId', 'productName', 'dispatchedQty', 'dispatchDate', 'vehicleNumber', 'deliveryStatus', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['dispatchNumber', 'salesOrderId', 'orderNumber', 'customerName', 'productId', 'productName', 'dispatchedQty', 'dispatchDate', 'vehicleNumber', 'driverName', 'deliveryStatus', 'notes', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.dispatchNumber is string && data.dispatchNumber.size() >= 3 && data.dispatchNumber.size() <= 40 &&
+        isValidId(data.salesOrderId) &&
+        data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 40 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        isValidId(data.productId) &&
+        data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120 &&
+        data.dispatchedQty is number && data.dispatchedQty > 0 &&
+        data.dispatchDate is string && data.dispatchDate.size() >= 10 && data.dispatchDate.size() <= 25 &&
+        data.vehicleNumber is string && data.vehicleNumber.size() >= 3 && data.vehicleNumber.size() <= 40 &&
+        isOptionalString(data, 'driverName', 100) &&
+        data.deliveryStatus in ['In Transit', 'Delivered'] &&
+        isOptionalString(data, 'notes', 400) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSystemMeta(data) {
+      return data.keys().hasAll(['seeded', 'seededBy', 'seededAt']) &&
+        data.keys().hasOnly(['seeded', 'seededBy', 'seededAt']) &&
+        data.seeded is bool &&
+        isValidId(data.seededBy) &&
+        data.seededBy == request.auth.uid &&
+        data.seededAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Users (PII isolated: owner or admin for get, admin-only for list)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && existing().uid is string;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isBootstrappedAdmin() && incoming().role == 'admin' && incoming().active == true) ||
+          (!isBootstrappedAdmin() && incoming().role == 'staff' && incoming().active == true)
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().active == existing().active &&
+            incoming().permissions == existing().permissions &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'department', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // 2. Customers
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && hasModule('customers_sales');
+      allow list: if hasModule('customers_sales') && existing().createdBy is string;
+      allow create: if isVerifiedUser() &&
+        isValidId(customerId) &&
+        isValidCustomer(incoming()) &&
+        hasValidAuditOnCreate(incoming()) &&
+        hasModule('customers_sales');
+      allow update: if isVerifiedUser() &&
+        isValidId(customerId) &&
+        isValidCustomer(incoming()) &&
+        hasValidAuditOnUpdate() &&
+        hasModule('customers_sales') &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'contactPerson', 'phone', 'email', 'gstNumber', 'city', 'address', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(customerId) && hasModule('customers_sales');
+    }
+
+    // 3. Suppliers
+    match /suppliers/{supplierId} {
+      allow get: if isValidId(supplierId) && hasModule('suppliers_purchase');
+      allow list: if hasModule('suppliers_purchase') && existing().createdBy is string;
+      allow create: if isVerifiedUser() &&
+        isValidId(supplierId) &&
+        isValidSupplier(incoming()) &&
+        hasValidAuditOnCreate(incoming()) &&
+        hasModule('suppliers_purchase');
+      allow update: if isVerifiedUser() &&
+        isValidId(supplierId) &&
+        isValidSupplier(incoming()) &&
+        hasValidAuditOnUpdate() &&
+        hasModule('suppliers_purchase') &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'contactPerson', 'phone', 'email', 'gstNumber', 'city', 'materialCategory', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(supplierId) && hasModule('suppliers_purchase');
+    }
+
+    // 4. Products (Master catalog read by active staff/admin, managed by inventory/admin)
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (isAdmin() || isActiveStaff());
+      allow list: if (isAdmin() || isActiveStaff()) && existing().createdBy is string;
+      allow create: if isVerifiedUser() &&
+        isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        hasValidAuditOnCreate(incoming()) &&
+        hasModule('inventory');
+      allow update: if isVerifiedUser() &&
+        isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        hasValidAuditOnUpdate() &&
+        hasModule('inventory') &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sku', 'category', 'itemGroup', 'unit', 'standardRate', 'reorderLevel', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // 5. Inventory
+    match /inventory/{inventoryId} {
+      allow get: if isValidId(inventoryId) && (isAdmin() || isActiveStaff());
+      allow list: if (isAdmin() || isActiveStaff()) && existing().createdBy is string;
+      allow create: if isVerifiedUser() &&
+        isValidId(inventoryId) &&
+        isValidInventory(incoming()) &&
+        hasValidAuditOnCreate(incoming()) &&
+        hasModule('inventory') &&
+        (
+          exists(/databases/$(database)/documents/products/$(incoming().productId)) ||
+          existsAfter(/databases/$(database)/documents/products/$(incoming().productId))
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(inventoryId) &&
+        isValidInventory(incoming()) &&
+        hasValidAuditOnUpdate() &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['itemName', 'sku', 'category', 'itemGroup', 'unit', 'stockIn', 'stockOut', 'availableStock', 'reorderLevel', 'updatedBy', 'updatedAt'])
+          ) ||
+          (
+            hasModule('inventory') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['itemName', 'sku', 'category', 'itemGroup', 'unit', 'stockIn', 'stockOut', 'availableStock', 'reorderLevel', 'updatedBy', 'updatedAt'])
+          ) ||
+          (
+            (hasModule('suppliers_purchase') || hasModule('production') || hasModule('dispatch')) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['stockIn', 'stockOut', 'availableStock', 'updatedBy', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(inventoryId) && isAdmin();
+    }
+
+    // 6. Sales Orders
+    match /sales_orders/{orderId} {
+      allow get: if isValidId(orderId) && (hasModule('customers_sales') || hasModule('production') || hasModule('dispatch') || hasModule('dashboard'));
+      allow list: if (hasModule('customers_sales') || hasModule('production') || hasModule('dispatch') || hasModule('dashboard')) && existing().createdBy is string;
+      allow create: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidSalesOrder(incoming()) &&
+        hasValidAuditOnCreate(incoming()) &&
+        hasModule('customers_sales') &&
+        (
+          exists(/databases/$(database)/documents/customers/$(incoming().customerId)) ||
+          existsAfter(/databases/$(database)/documents/customers/$(incoming().customerId))
+        ) &&
+        (
+          exists(/databases/$(database)/documents/products/$(incoming().productId)) ||
+          existsAfter(/databases/$(database)/documents/products/$(incoming().productId))
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidSalesOrder(incoming()) &&
+        hasValidAuditOnUpdate() &&
+        (existing().status != 'Dispatched' || isAdmin()) &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['orderNumber', 'customerId', 'customerName', 'productId', 'productName', 'quantity', 'rate', 'totalAmount', 'orderDate', 'deliveryDate', 'status', 'notes', 'updatedBy', 'updatedAt'])
+          ) ||
+          (
+            hasModule('customers_sales') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['orderNumber', 'customerId', 'customerName', 'productId', 'productName', 'quantity', 'rate', 'totalAmount', 'orderDate', 'deliveryDate', 'status', 'notes', 'updatedBy', 'updatedAt'])
+          ) ||
+          (
+            (hasModule('production') || hasModule('dispatch')) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedBy', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(orderId) && hasModule('customers_sales') && (existing().status != 'Dispatched' || isAdmin());
+    }
+
+    // 7. Purchase Orders
+    match /purchase_orders/{poId} {
+      allow get: if isValidId(poId) && (hasModule('suppliers_purchase') || hasModule('dashboard'));
+      allow list: if (hasModule('suppliers_purchase') || hasModule('dashboard')) && existing().createdBy is string;
+      allow create: if isVerifiedUser() &&
+        isValidId(poId) &&
+        isValidPurchaseOrder(incoming()) &&
+        hasValidAuditOnCreate(incoming()) &&
+        hasModule('suppliers_purchase') &&
+        (
+          exists(/databases/$(database)/documents/suppliers/$(incoming().supplierId)) ||
+          existsAfter(/databases/$(database)/documents/suppliers/$(incoming().supplierId))
+        ) &&
+        (
+          exists(/databases/$(database)/documents/products/$(incoming().materialId)) ||
+          existsAfter(/databases/$(database)/documents/products/$(incoming().materialId))
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(poId) &&
+        isValidPurchaseOrder(incoming()) &&
+        hasValidAuditOnUpdate() &&
+        (!(existing().receiptStatus in ['Received', 'Cancelled']) || isAdmin()) &&
+        hasModule('suppliers_purchase') &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['poNumber', 'supplierId', 'supplierName', 'materialId', 'materialName', 'quantity', 'rate', 'totalAmount', 'orderDate', 'expectedDate', 'receiptStatus', 'notes', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(poId) && hasModule('suppliers_purchase') && (existing().receiptStatus != 'Received' || isAdmin());
+    }
+
+    // 8. Production Jobs
+    match /production_jobs/{jobId} {
+      allow get: if isValidId(jobId) && (hasModule('production') || hasModule('dispatch') || hasModule('dashboard'));
+      allow list: if (hasModule('production') || hasModule('dispatch') || hasModule('dashboard')) && existing().createdBy is string;
+      allow create: if isVerifiedUser() &&
+        isValidId(jobId) &&
+        isValidProductionJob(incoming()) &&
+        hasValidAuditOnCreate(incoming()) &&
+        hasModule('production') &&
+        (
+          exists(/databases/$(database)/documents/sales_orders/$(incoming().salesOrderId)) ||
+          existsAfter(/databases/$(database)/documents/sales_orders/$(incoming().salesOrderId))
+        ) &&
+        (
+          exists(/databases/$(database)/documents/products/$(incoming().productId)) ||
+          existsAfter(/databases/$(database)/documents/products/$(incoming().productId))
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(jobId) &&
+        isValidProductionJob(incoming()) &&
+        hasValidAuditOnUpdate() &&
+        (existing().status != 'Completed' || isAdmin()) &&
+        hasModule('production') &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['jobNumber', 'salesOrderId', 'orderNumber', 'customerName', 'productId', 'productName', 'plannedQty', 'actualQty', 'status', 'startDate', 'completionDate', 'notes', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(jobId) && hasModule('production') && (existing().status != 'Completed' || isAdmin());
+    }
+
+    // 9. Dispatches
+    match /dispatches/{dispatchId} {
+      allow get: if isValidId(dispatchId) && (hasModule('dispatch') || hasModule('dashboard'));
+      allow list: if (hasModule('dispatch') || hasModule('dashboard')) && existing().createdBy is string;
+      allow create: if isVerifiedUser() &&
+        isValidId(dispatchId) &&
+        isValidDispatch(incoming()) &&
+        hasValidAuditOnCreate(incoming()) &&
+        hasModule('dispatch') &&
+        (
+          exists(/databases/$(database)/documents/sales_orders/$(incoming().salesOrderId)) ||
+          existsAfter(/databases/$(database)/documents/sales_orders/$(incoming().salesOrderId))
+        ) &&
+        (
+          exists(/databases/$(database)/documents/products/$(incoming().productId)) ||
+          existsAfter(/databases/$(database)/documents/products/$(incoming().productId))
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(dispatchId) &&
+        isValidDispatch(incoming()) &&
+        hasValidAuditOnUpdate() &&
+        (existing().deliveryStatus != 'Delivered' || isAdmin()) &&
+        hasModule('dispatch') &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['dispatchNumber', 'salesOrderId', 'orderNumber', 'customerName', 'productId', 'productName', 'dispatchedQty', 'dispatchDate', 'vehicleNumber', 'driverName', 'deliveryStatus', 'notes', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(dispatchId) && hasModule('dispatch') && (existing().deliveryStatus != 'Delivered' || isAdmin());
+    }
+
+    // 10. System Meta (Seed status)
+    match /system_meta/{metaId} {
+      allow get: if isValidId(metaId) && (isAdmin() || isActiveStaff());
+      allow list: if (isAdmin() || isActiveStaff()) && existing().seeded is bool;
+      allow create, update: if isVerifiedUser() && isValidId(metaId) && isAdmin() && isValidSystemMeta(incoming());
+      allow delete: if false;
+    }
+  }
+}
